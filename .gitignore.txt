@@ -1,0 +1,6 @@
+build/
+minic
+out1
+out3
+*.o
+*.exe

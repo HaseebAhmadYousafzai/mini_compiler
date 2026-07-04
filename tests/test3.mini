@@ -1,0 +1,130 @@
+// ======================================
+// Comprehensive Stress Test
+
+//global vars
+int globA = 10;
+int globB = 20;
+
+
+
+// Recursive func
+func int fibonacci(int n){
+   if(n <= 1){
+      return n;
+   }
+
+   return fibonacci(n-1) + fibonacci(n-2);
+}
+
+
+// Iterative func
+func int power(int base, int exp){
+   int result= 1;
+   
+   for(int i = 0; i < exp; i=i+1){
+      result = result * base;
+   }
+
+   return result;
+}
+
+
+// float func
+func float calcAvg(float a, float b, float c){
+   float sum = a + b + c;
+   return sum / 3.0;
+}
+
+
+//using func Calls
+func int combinedComp(int x){
+   int fib = fibonacci(x);
+   int sq = power(x, 2);
+
+   return fib + sq;
+}
+
+
+// arithmetic expr
+int arthm1 = 5 + 3 * 4;
+int arthm2 = (5+3) * 4;
+
+print("Arithmetic 1 = ", arthm1);
+print("Arithmetic 2 = ", arthm2);
+
+
+// recrusive func test
+int fib6 = fibonacci(6);
+print("Fibonacci of 6 = ", fib6);
+
+// loop func test
+int powResult = power(2, 8);
+print("2^8 = ", powResult);
+
+//float func test
+float avg = calcAvg(10.0, 20.0, 30.0);
+print("Average = ", avg);
+
+// func calling func
+int com = combinedComp(5);
+print("Combined =", com);
+
+
+// ===================
+
+
+// nested If-Else
+int score = 87;
+if(score >= 90){
+   print("Grade A");
+}
+else if(score >= 80){
+   if(score >= 85){
+      print("Grade B+");
+   }
+   else{
+      print("Grade B");
+   }
+}
+
+else if(score >= 70){
+   print("Grade C");
+}
+else{
+   print("Grade F");
+}
+
+
+
+
+// BOOLEAN logic
+bool isActive = true;
+bool isVerified = true;
+
+if(isActive && isVerified){
+   print("User is active and verified");
+}
+
+// complex BOOLEAB expr
+if ((globA < globB) && (fib6 > 5)) {
+   print("Complex Condition Passed");
+}
+
+
+// Nested loop Test
+for(int i=1; i <=3; i=i+1){
+   print("Outer = ", i);
+
+   for(int j=1; j <= 2; j=j+1){
+      print("Inner = ", j);
+   }
+}
+
+
+// Funcion calls inside expr
+
+int expr = fibonacci(5) + power(2,3) + combinedComp(3);
+
+print("Expression Result = ", expr);
+
+print("Test 3 Complete");

@@ -1,0 +1,31 @@
+// Test: nested scopes and function calls
+
+func int factorial(int n) {
+    if (n <= 1) {
+        return 1;
+    }
+    return n * factorial(n - 1);
+}
+
+func float average(int a, int b) {
+    float sum = a + b * 1.0;
+    return sum / 2;
+}
+
+int f5 = factorial(5);
+print("5! =", f5);
+
+float avg = average(10, 20);
+print("avg =", avg);
+
+// Nested if / else if
+int score = 85;
+if (score >= 90) {
+    print("A");
+} else if (score >= 80) {
+    print("B");
+} else if (score >= 70) {
+    print("C");
+} else {
+    print("F");
+}

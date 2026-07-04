@@ -1,0 +1,17 @@
+func int square(int n) {
+    return n * n;
+}
+
+int x = square(5);
+print("square(5) =", x);
+
+int bad = 3.14;
+
+int y = z + 1;
+
+float f = 2.5;
+int r = square(f);
+
+int a = 10;
+int b = 20;
+bool result = a && b;

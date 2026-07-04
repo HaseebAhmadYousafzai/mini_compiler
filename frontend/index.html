@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>MiniC — Compiler Playground</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root{
+    --bg:#0B1F33;
+    --bg-deep:#081827;
+    --grid:#12324f;
+    --paper:#F0EAD6;
+    --paper-dim:#e6dfc9;
+    --ink:#1B2A38;
+    --ink-dim:#5b6b78;
+    --amber:#E8A33D;
+    --cyan:#7FDBDA;
+    --rose:#D96C6C;
+    --muted:#6F8FAE;
+    --line:#1d3a56;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0/32px 32px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/32px 32px,
+      var(--bg);
+    color:var(--paper);
+    font-family:'IBM Plex Sans', sans-serif;
+    min-height:100vh;
+    padding:28px 20px 60px;
+  }
+  .wrap{max-width:1180px;margin:0 auto;}
+
+  /* ---- Header ---- */
+  header{margin-bottom:28px;}
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:8px;
+  }
+  h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:clamp(28px,4vw,42px);
+    margin:0 0 8px;
+    font-weight:700;
+    letter-spacing:-0.01em;
+  }
+  h1 span{color:var(--amber);}
+  .sub{color:var(--muted);font-size:14.5px;max-width:640px;line-height:1.55;}
+
+  /* ---- Pipeline schematic ---- */
+  .pipeline{
+    display:flex;
+    align-items:stretch;
+    gap:0;
+    margin:32px 0 24px;
+    overflow-x:auto;
+    padding-bottom:4px;
+  }
+  .stage{
+    position:relative;
+    flex:1;
+    min-width:150px;
+    border:1.5px solid var(--line);
+    background:rgba(18,50,79,0.35);
+    padding:14px 16px 16px;
+    cursor:pointer;
+    transition:border-color .25s, background .25s;
+  }
+  .stage:not(:last-child){margin-right:22px;}
+  .stage:not(:last-child)::after{
+    content:"";
+    position:absolute;
+    top:50%;right:-22px;
+    width:22px;height:1.5px;
+    background:var(--line);
+    transform:translateY(-50%);
+  }
+  .stage:not(:last-child)::before{
+    content:"›";
+    position:absolute;
+    top:50%;right:-19px;
+    transform:translate(0,-58%);
+    color:var(--muted);
+    font-size:14px;
+  }
+  .stage .n{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10.5px;
+    color:var(--muted);
+    letter-spacing:.1em;
+  }
+  .stage .t{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:600;
+    font-size:15px;
+    margin-top:5px;
+  }
+  .stage .d{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.4;}
+  .stage.active{border-color:var(--amber);background:rgba(232,163,61,0.10);}
+  .stage.done{border-color:var(--cyan);}
+  .stage.err{border-color:var(--rose);}
+  .stage .pulse{
+    position:absolute;top:10px;right:10px;
+    width:7px;height:7px;border-radius:50%;
+    background:var(--line);
+  }
+  .stage.done .pulse{background:var(--cyan);}
+  .stage.err .pulse{background:var(--rose);}
+  .stage.active .pulse{background:var(--amber);box-shadow:0 0 0 4px rgba(232,163,61,.18);}
+
+  /* ---- Main grid ---- */
+  .grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:20px;
+  }
+  @media (max-width:860px){.grid{grid-template-columns:1fr;}}
+
+  .panel{
+    border:1.5px solid var(--line);
+    background:rgba(8,24,39,0.45);
+    display:flex;
+    flex-direction:column;
+    min-height:420px;
+  }
+  .panel-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:10px 14px;
+    border-bottom:1.5px solid var(--line);
+  }
+  .panel-head .label{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
+  }
+  select#samples{
+    background:var(--bg-deep);color:var(--paper);
+    border:1px solid var(--line);
+    font-family:'JetBrains Mono',monospace;font-size:11.5px;
+    padding:5px 8px;cursor:pointer;
+  }
+  #run-btn{
+    font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:13px;
+    background:var(--amber);color:var(--ink);
+    border:none;padding:6px 16px;cursor:pointer;
+    letter-spacing:.02em;
+  }
+  #run-btn:hover{filter:brightness(1.08);}
+  #run-btn:active{transform:translateY(1px);}
+
+  textarea#source{
+    flex:1;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'JetBrains Mono',monospace;
+    font-size:13.5px;
+    line-height:1.6;
+    border:none;
+    padding:16px;
+    resize:none;
+    outline:none;
+  }
+
+  .tabs{display:flex;border-bottom:1.5px solid var(--line);}
+  .tab{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+    padding:9px 14px;cursor:pointer;color:var(--muted);
+    border-right:1px solid var(--line);
+  }
+  .tab.active{color:var(--amber);background:rgba(232,163,61,0.08);}
+
+  .out{
+    flex:1;overflow:auto;
+    font-family:'JetBrains Mono',monospace;
+    font-size:12.5px;line-height:1.7;
+    padding:14px 16px;
+    white-space:pre-wrap;
+  }
+  .out .placeholder{color:var(--ink-dim);color:var(--muted);font-style:italic;}
+
+  .tokline{display:flex;gap:10px;padding:2px 0;border-bottom:1px dashed rgba(111,143,174,0.15);}
+  .tokline .ty{color:var(--cyan);min-width:110px;display:inline-block;}
+  .tokline .val{color:var(--paper);}
+  .tokline .ln{color:var(--muted);min-width:34px;display:inline-block;text-align:right;}
+
+  .ast-node{margin-left:0;}
+  .ast-line{padding:1px 0;}
+  .ast-kind{color:var(--amber);}
+  .ast-meta{color:var(--muted);}
+
+  .err-line{color:var(--rose);}
+  .ok-line{color:var(--cyan);}
+
+  code.inline{
+    background:var(--bg-deep);
+    border:1px solid var(--line);
+    padding:1px 6px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    color:var(--amber);
+  }
+
+  footer{
+    margin-top:26px;
+    color:var(--muted);
+    font-size:12px;
+    line-height:1.6;
+    border-top:1px solid var(--line);
+    padding-top:16px;
+  }
+  footer a{color:var(--cyan);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">MiniC / interactive playground</div>
+    <h1>Mini<span>C</span> Compiler Playground</h1>
+    <p class="sub">A client-side walkthrough of the same four-stage pipeline as the real C++/Flex/Bison compiler: lexing, parsing, semantic checks, and C code generation. Edit the source on the left, run it, and step through each stage on the right.</p>
+  </header>
+
+  <div class="pipeline" id="pipeline">
+    <div class="stage" data-stage="lex">
+      <span class="pulse"></span>
+      <div class="n">01</div>
+      <div class="t">Lexer</div>
+      <div class="d">Flex-style scanning into tokens</div>
+    </div>
+    <div class="stage" data-stage="parse">
+      <span class="pulse"></span>
+      <div class="n">02</div>
+      <div class="t">Parser</div>
+      <div class="d">Bison grammar builds the AST</div>
+    </div>
+    <div class="stage" data-stage="sema">
+      <span class="pulse"></span>
+      <div class="n">03</div>
+      <div class="t">Semantic</div>
+      <div class="d">Scope + type checking</div>
+    </div>
+    <div class="stage" data-stage="codegen">
+      <span class="pulse"></span>
+      <div class="n">04</div>
+      <div class="t">Codegen</div>
+      <div class="d">AST → readable C source</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="panel-head">
+        <span class="label">source.mini</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="samples"></select>
+          <button id="run-btn">Compile ▸</button>
+        </div>
+      </div>
+      <textarea id="source" spellcheck="false"></textarea>
+    </div>
+
+    <div class="panel">
+      <div class="tabs" id="tabs">
+        <div class="tab active" data-tab="tokens">Tokens</div>
+        <div class="tab" data-tab="ast">AST</div>
+        <div class="tab" data-tab="sema">Semantic</div>
+        <div class="tab" data-tab="c">Generated C</div>
+      </div>
+      <div class="out" id="out"><span class="placeholder">Press "Compile" to run the pipeline.</span></div>
+    </div>
+  </div>
+
+  <footer>
+    This is a JavaScript re-implementation of MiniC's grammar for demonstration purposes — it mirrors <code class="inline">src/lexer.l</code>, <code class="inline">src/parser.y</code>, <code class="inline">src/semantic.cpp</code> and <code class="inline">src/codegen.cpp</code> closely enough to illustrate the pipeline, but the real compiler (built with <code class="inline">make</code>) is the source of truth. See the main <a href="../README.md">README</a> for build instructions.
+  </footer>
+</div>
+
+<script>
+/* =========================================================================
+   MiniC — client-side lexer / parser / semantic checker / codegen
+   Mirrors src/lexer.l, src/parser.y, src/semantic.cpp, src/codegen.cpp
+   ========================================================================= */
+
+const KEYWORDS = {
+  "int":"INT_TYPE","float":"FLOAT_TYPE","bool":"BOOL_TYPE","string":"STRING_TYPE",
+  "if":"IF","else":"ELSE","for":"FOR","func":"FUNC","return":"RETURN","print":"PRINT",
+  "true":"BOOL_LIT","false":"BOOL_LIT"
+};
+
+function lex(src){
+  const tokens = [];
+  let i = 0, line = 1;
+  const n = src.length;
+  while(i < n){
+    const c = src[i];
+    if(c === '\n'){ line++; i++; continue; }
+    if(c === ' ' || c === '\t' || c === '\r'){ i++; continue; }
+    if(c === '/' && src[i+1] === '/'){ while(i<n && src[i] !== '\n') i++; continue; }
+
+    // string literal
+    if(c === '"'){
+      let j = i+1, s='';
+      while(j<n && src[j] !== '"'){ s += src[j]; j++; }
+      tokens.push({type:"STRING_LIT", value:s, line});
+      i = j+1; continue;
+    }
+    // number
+    if(/[0-9]/.test(c)){
+      let j=i, isFloat=false;
+      while(j<n && /[0-9]/.test(src[j])) j++;
+      if(src[j] === '.' && /[0-9]/.test(src[j+1])){
+        isFloat = true; j++;
+        while(j<n && /[0-9]/.test(src[j])) j++;
+      }
+      const text = src.slice(i,j);
+      tokens.push({type:isFloat?"FLOAT_LIT":"INT_LIT", value:isFloat?parseFloat(text):parseInt(text,10), line});
+      i = j; continue;
+    }
+    // identifier / keyword
+    if(/[A-Za-z_]/.test(c)){
+      let j=i;
+      while(j<n && /[A-Za-z0-9_]/.test(src[j])) j++;
+      const text = src.slice(i,j);
+      if(KEYWORDS[text]){
+        tokens.push({type:KEYWORDS[text], value:text, line});
+      } else {
+        tokens.push({type:"IDENT", value:text, line});
+      }
+      i = j; continue;
+    }
+    // two-char operators
+    const two = src.slice(i,i+2);
+    const twoMap = {"==":"EQ","!=":"NEQ","<=":"LEQ",">=":"GEQ","&&":"AND","||":"OR"};
+    if(twoMap[two]){ tokens.push({type:twoMap[two], value:two, line}); i+=2; continue; }
+    // single-char
+    const singles = "+-*/%<>=(){};,!";
+    if(singles.includes(c)){ tokens.push({type:c, value:c, line}); i++; continue; }
+
+    throw {stage:"lex", line, message:`Unexpected character '${c}'`};
+  }
+  tokens.push({type:"EOF", value:null, line});
+  return tokens;
+}
+
+/* ---- Recursive-descent parser mirroring parser.y precedence ---- */
+function parse(tokens){
+  let p = 0;
+  const peek = () => tokens[p];
+  const at = (t) => tokens[p].type === t;
+  const eat = (t) => {
+    if(tokens[p].type !== t){
+      throw {stage:"parse", line:tokens[p].line, message:`Expected '${t}' but found '${tokens[p].type}' (${JSON.stringify(tokens[p].value)})`};
+    }
+    return tokens[p++];
+  };
+
+  function program(){
+    const body = [];
+    while(!at("EOF")) body.push(stmt());
+    return {kind:"Program", line:1, body};
+  }
+
+  function block(){
+    const line = eat("{").line;
+    const body = [];
+    while(!at("}")) body.push(stmt());
+    eat("}");
+    return {kind:"Block", line, body};
+  }
+
+  function type(){
+    if(at("INT_TYPE")){eat("INT_TYPE");return "int";}
+    if(at("FLOAT_TYPE")){eat("FLOAT_TYPE");return "float";}
+    if(at("BOOL_TYPE")){eat("BOOL_TYPE");return "bool";}
+    if(at("STRING_TYPE")){eat("STRING_TYPE");return "string";}
+    throw {stage:"parse", line:peek().line, message:`Expected a type, found '${peek().type}'`};
+  }
+
+  function stmt(){
+    if(at("INT_TYPE")||at("FLOAT_TYPE")||at("BOOL_TYPE")||at("STRING_TYPE")) return varDecl();
+    if(at("IF")) return ifStmt();
+    if(at("FOR")) return forStmt();
+    if(at("PRINT")) return printStmt();
+    if(at("FUNC")) return funcDecl();
+    if(at("RETURN")) return returnStmt();
+    if(at("IDENT") && tokens[p+1] && tokens[p+1].type === "="){ return assignStmt(); }
+    if(at("IDENT") && tokens[p+1] && tokens[p+1].type === "("){
+      const n = funcCall(); eat(";"); return n;
+    }
+    throw {stage:"parse", line:peek().line, message:`Unexpected token '${peek().type}' at start of statement`};
+  }
+
+  function varDecl(){
+    const line = peek().line;
+    const dt = type();
+    const name = eat("IDENT").value;
+    let init = null;
+    if(at("=")){ eat("="); init = expr(); }
+    eat(";");
+    return {kind:"VarDecl", line, declType:dt, name, init};
+  }
+
+  function assignStmt(){
+    const line = peek().line;
+    const name = eat("IDENT").value;
+    eat("=");
+    const value = expr();
+    eat(";");
+    return {kind:"Assign", line, name, value};
+  }
+
+  function ifStmt(){
+    const line = eat("IF").line;
+    eat("(");
+    const cond = expr();
+    eat(")");
+    const then = block();
+    let els = null;
+    if(at("ELSE")){
+      eat("ELSE");
+      els = at("IF") ? ifStmt() : block();
+    }
+    return {kind:"If", line, cond, then, els};
+  }
+
+  function forStmt(){
+    const line = eat("FOR").line;
+    eat("(");
+    const init = forInit();
+    eat(";");
+    const cond = expr();
+    eat(";");
+    const update = forUpdate();
+    eat(")");
+    const body = block();
+    return {kind:"For", line, init, cond, update, body};
+  }
+  function forInit(){
+    const line = peek().line;
+    const dt = type();
+    const name = eat("IDENT").value;
+    eat("=");
+    const value = expr();
+    return {kind:"VarDecl", line, declType:dt, name, init:value};
+  }
+  function forUpdate(){
+    const line = peek().line;
+    const name = eat("IDENT").value;
+    eat("=");
+    const value = expr();
+    return {kind:"Assign", line, name, value};
+  }
+
+  function printStmt(){
+    const line = eat("PRINT").line;
+    eat("(");
+    const value = expr();
+    eat(")");
+    eat(";");
+    return {kind:"Print", line, value};
+  }
+
+  function funcDecl(){
+    const line = eat("FUNC").line;
+    const retType = type();
+    const name = eat("IDENT").value;
+    eat("(");
+    const params = [];
+    if(!at(")")){
+      params.push(param());
+      while(at(",")){ eat(","); params.push(param()); }
+    }
+    eat(")");
+    const body = block();
+    return {kind:"FuncDecl", line, retType, name, params, body};
+  }
+  function param(){
+    const dt = type();
+    const name = eat("IDENT").value;
+    return {declType:dt, name};
+  }
+
+  function returnStmt(){
+    const line = eat("RETURN").line;
+    const value = expr();
+    eat(";");
+    return {kind:"Return", line, value};
+  }
+
+  function funcCall(){
+    const line = peek().line;
+    const name = eat("IDENT").value;
+    eat("(");
+    const args = [];
+    if(!at(")")){
+      args.push(expr());
+      while(at(",")){ eat(","); args.push(expr()); }
+    }
+    eat(")");
+    return {kind:"Call", line, name, args};
+  }
+
+  // expr precedence chain (lowest → highest), mirrors %left declarations
+  function expr(){ return logicOr(); }
+  function logicOr(){
+    let left = logicAnd();
+    while(at("OR")){ const line=eat("OR").line; left = {kind:"Binary", op:"||", line, left, right:logicAnd()}; }
+    return left;
+  }
+  function logicAnd(){
+    let left = equality();
+    while(at("AND")){ const line=eat("AND").line; left = {kind:"Binary", op:"&&", line, left, right:equality()}; }
+    return left;
+  }
+  function equality(){
+    let left = comparison();
+    while(at("EQ")||at("NEQ")){
+      const opTok = tokens[p++]; const op = opTok.type==="EQ"?"==":"!=";
+      left = {kind:"Binary", op, line:opTok.line, left, right:comparison()};
+    }
+    return left;
+  }
+  function comparison(){
+    let left = term();
+    while(at("<")||at(">")||at("LEQ")||at("GEQ")){
+      const opTok = tokens[p++];
+      const op = {"<":"<", ">":">", "LEQ":"<=", "GEQ":">="}[opTok.type];
+      left = {kind:"Binary", op, line:opTok.line, left, right:term()};
+    }
+    return left;
+  }
+  function term(){
+    let left = factor();
+    while(at("+")||at("-")){
+      const opTok = tokens[p++];
+      left = {kind:"Binary", op:opTok.type, line:opTok.line, left, right:factor()};
+    }
+    return left;
+  }
+  function factor(){
+    let left = unary();
+    while(at("*")||at("/")||at("%")){
+      const opTok = tokens[p++];
+      left = {kind:"Binary", op:opTok.type, line:opTok.line, left, right:unary()};
+    }
+    return left;
+  }
+  function unary(){
+    if(at("!")||at("-")){
+      const opTok = tokens[p++];
+      return {kind:"Unary", op:opTok.type, line:opTok.line, value:unary()};
+    }
+    return primary();
+  }
+  function primary(){
+    const t = peek();
+    if(at("INT_LIT")){ eat("INT_LIT"); return {kind:"Lit", dtype:"int", value:t.value, line:t.line}; }
+    if(at("FLOAT_LIT")){ eat("FLOAT_LIT"); return {kind:"Lit", dtype:"float", value:t.value, line:t.line}; }
+    if(at("STRING_LIT")){ eat("STRING_LIT"); return {kind:"Lit", dtype:"string", value:t.value, line:t.line}; }
+    if(at("BOOL_LIT")){ eat("BOOL_LIT"); return {kind:"Lit", dtype:"bool", value:t.value==="true", line:t.line}; }
+    if(at("IDENT") && tokens[p+1] && tokens[p+1].type === "(") return funcCall();
+    if(at("IDENT")){ eat("IDENT"); return {kind:"Ident", name:t.value, line:t.line}; }
+    if(at("(")){ eat("("); const e = expr(); eat(")"); return e; }
+    throw {stage:"parse", line:t.line, message:`Unexpected token '${t.type}' in expression`};
+  }
+
+  return program();
+}
+
+/* ---- Semantic analysis: scope + type checks, mirrors semantic.cpp ---- */
+function analyze(ast){
+  const errors = [];
+  const scopes = [new Map()];
+  const funcs = new Map();
+  const visitedFuncs = new Set();
+
+  function err(line, msg){ errors.push({line, msg}); }
+  function declare(name, type, line){
+    const s = scopes[scopes.length-1];
+    if(s.has(name)){ err(line, `Variable '${name}' already declared in this scope`); return; }
+    s.set(name, type);
+  }
+  function lookup(name){
+    for(let i=scopes.length-1;i>=0;i--) if(scopes[i].has(name)) return scopes[i].get(name);
+    return null;
+  }
+  function push(){ scopes.push(new Map()); }
+  function pop(){ scopes.pop(); }
+
+  function typeOf(node){
+    switch(node.kind){
+      case "Lit": return node.dtype;
+      case "Ident": {
+        const t = lookup(node.name);
+        if(!t){ err(node.line, `Undeclared variable '${node.name}'`); return "int"; }
+        return t;
+      }
+      case "Unary": {
+        const t = typeOf(node.value);
+        if(node.op === "!" && t !== "bool") err(node.line, `'!' requires bool operand`);
+        if(node.op === "-" && !(t==="int"||t==="float")) err(node.line, `Unary '-' requires numeric operand`);
+        return t;
+      }
+      case "Binary": {
+        const lt = typeOf(node.left), rt = typeOf(node.right);
+        if(["&&","||"].includes(node.op)){
+          if(lt!=="bool"||rt!=="bool") err(node.line, `Operands of '${node.op}' must be bool`);
+          return "bool";
+        }
+        if(["<",">","<=",">=","==","!="].includes(node.op)){
+          if(lt !== rt) err(node.line, `Type mismatch in comparison '${node.op}'`);
+          return "bool";
+        }
+        // arithmetic
+        if(!(lt==="int"||lt==="float") || !(rt==="int"||rt==="float"))
+          err(node.line, `Arithmetic operator '${node.op}' requires numeric operands`);
+        return (lt==="float"||rt==="float") ? "float" : "int";
+      }
+      case "Call": {
+        const f = funcs.get(node.name);
+        if(!f){ err(node.line, `Undeclared function '${node.name}'`); return "int"; }
+        if(node.args.length !== f.params.length){
+          err(node.line, `Function '${node.name}' called with ${node.args.length} arg(s), expected ${f.params.length}`);
+        }
+        node.args.forEach(a=>typeOf(a));
+        return f.retType;
+      }
+      default: return "int";
+    }
+  }
+
+  function visitBlock(b){ push(); b.body.forEach(visitStmt); pop(); }
+
+  function visitStmt(node){
+    switch(node.kind){
+      case "VarDecl": {
+        const t = node.init ? typeOf(node.init) : node.declType;
+        if(node.init && t !== node.declType && !(node.declType==="float" && t==="int"))
+          err(node.line, `Cannot assign '${t}' to variable '${node.name}' of type '${node.declType}'`);
+        declare(node.name, node.declType, node.line);
+        break;
+      }
+      case "Assign": {
+        const t = lookup(node.name);
+        if(!t){ err(node.line, `Undeclared variable '${node.name}'`); break; }
+        const vt = typeOf(node.value);
+        if(vt !== t && !(t==="float" && vt==="int"))
+          err(node.line, `Cannot assign '${vt}' to variable '${node.name}' of type '${t}'`);
+        break;
+      }
+      case "If": {
+        const ct = typeOf(node.cond);
+        if(ct !== "bool") err(node.line, `'if' condition must be bool`);
+        visitBlock(node.then);
+        if(node.els){ node.els.kind === "If" ? visitStmt(node.els) : visitBlock(node.els); }
+        break;
+      }
+      case "For": {
+        push();
+        visitStmt(node.init);
+        const ct = typeOf(node.cond);
+        if(ct !== "bool") err(node.line, `'for' condition must be bool`);
+        visitStmt(node.update);
+        visitBlock(node.body);
+        pop();
+        break;
+      }
+      case "Print": typeOf(node.value); break;
+      case "Return": typeOf(node.value); break;
+      case "Call": typeOf(node); break;
+      case "FuncDecl": {
+        if(visitedFuncs.has(node.name)){ err(node.line, `Function '${node.name}' already declared`); }
+        visitedFuncs.add(node.name);
+        push();
+        node.params.forEach(pm => declare(pm.name, pm.declType, node.line));
+        node.body.body.forEach(visitStmt);
+        pop();
+        break;
+      }
+      default: err(node.line, "Unknown statement kind");
+    }
+  }
+
+  // pre-register function signatures (order-independent calls)
+  ast.body.forEach(n => { if(n.kind === "FuncDecl" && !funcs.has(n.name)) funcs.set(n.name, n); });
+  ast.body.forEach(visitStmt);
+
+  return errors;
+}
+
+/* ---- Code generation: AST -> C, mirrors codegen.cpp ---- */
+function generate(ast){
+  const cType = t => ({int:"int", float:"float", bool:"int", string:"const char*"}[t] || "int");
+  const scopeTypes = [new Map()];
+  function declareT(n,t){ scopeTypes[scopeTypes.length-1].set(n,t); }
+  function lookupT(n){ for(let i=scopeTypes.length-1;i>=0;i--) if(scopeTypes[i].has(n)) return scopeTypes[i].get(n); return "int"; }
+
+  function genExpr(node){
+    switch(node.kind){
+      case "Lit":
+        if(node.dtype === "string") return `"${node.value}"`;
+        if(node.dtype === "bool") return node.value ? "1" : "0";
+        return String(node.value);
+      case "Ident": return node.name;
+      case "Unary": return `(${node.op}${genExpr(node.value)})`;
+      case "Binary": return `(${genExpr(node.left)} ${node.op} ${genExpr(node.right)})`;
+      case "Call": return `${node.name}(${node.args.map(genExpr).join(", ")})`;
+      default: return "/* ? */";
+    }
+  }
+
+  function printFormat(node){
+    // infer format specifier the way codegen.cpp's print() would
+    function infer(n){
+      if(n.kind === "Lit") return n.dtype;
+      if(n.kind === "Ident") return lookupT(n.name);
+      if(n.kind === "Binary"){
+        if(["&&","||","<",">","<=",">=","==","!="].includes(n.op)) return "bool";
+        return "int";
+      }
+      if(n.kind === "Call") return "int";
+      return "int";
+    }
+    const t = infer(node);
+    if(t === "string") return "%s";
+    if(t === "float") return "%f";
+    return "%d";
+  }
+
+  function indentLines(s, depth){
+    const pad = "    ".repeat(depth);
+    return s.split("\n").map(l => l.length ? pad + l : l).join("\n");
+  }
+
+  function genStmt(node, depth){
+    switch(node.kind){
+      case "VarDecl": {
+        declareT(node.name, node.declType);
+        const t = cType(node.declType);
+        return node.init ? `${t} ${node.name} = ${genExpr(node.init)};` : `${t} ${node.name};`;
+      }
+      case "Assign": return `${node.name} = ${genExpr(node.value)};`;
+      case "Print": return `printf("${printFormat(node.value)}\\n", ${genExpr(node.value)});`;
+      case "If": {
+        let s = `if (${genExpr(node.cond)}) {\n${indentLines(genBlock(node.then), 1)}\n}`;
+        if(node.els){
+          if(node.els.kind === "If") s += ` else ${genStmt(node.els, depth)}`;
+          else s += ` else {\n${indentLines(genBlock(node.els), 1)}\n}`;
+        }
+        return s;
+      }
+      case "For": {
+        const initStr = `${cType(node.init.declType)} ${node.init.name} = ${genExpr(node.init.init)}`;
+        declareT(node.init.name, node.init.declType);
+        const condStr = genExpr(node.cond);
+        const updStr = `${node.update.name} = ${genExpr(node.update.value)}`;
+        return `for (${initStr}; ${condStr}; ${updStr}) {\n${indentLines(genBlock(node.body), 1)}\n}`;
+      }
+      case "Return": return `return ${genExpr(node.value)};`;
+      case "Call": return `${genExpr(node)};`;
+      default: return "";
+    }
+  }
+
+  function genBlock(block){
+    scopeTypes.push(new Map());
+    const lines = block.body.map(s => genStmt(s, 0)).filter(Boolean);
+    scopeTypes.pop();
+    return lines.join("\n");
+  }
+
+  const funcDecls = ast.body.filter(n => n.kind === "FuncDecl");
+  const topLevel = ast.body.filter(n => n.kind !== "FuncDecl");
+
+  let out = `#include <stdio.h>\n#include <string.h>\n\n`;
+
+  funcDecls.forEach(f => {
+    scopeTypes.push(new Map());
+    f.params.forEach(pm => declareT(pm.name, pm.declType));
+    const sig = `${cType(f.retType)} ${f.name}(${f.params.map(p=>`${cType(p.declType)} ${p.name}`).join(", ")})`;
+    const body = genBlock(f.body);
+    out += `${sig} {\n${indentLines(body,1)}\n}\n\n`;
+    scopeTypes.pop();
+  });
+
+  out += `int main() {\n`;
+  scopeTypes.push(new Map());
+  const mainBody = topLevel.map(s => genStmt(s,0)).filter(Boolean);
+  scopeTypes.pop();
+  out += indentLines(mainBody.join("\n"), 1) + "\n";
+  out += `    return 0;\n}\n`;
+
+  return out;
+}
+
+/* ========================= UI wiring ========================= */
+
+const SAMPLES = {
+"Variables + control flow": `int x = 10;
+int y = 20;
+int sum = x + y;
+print(sum);
+
+if (x < y) {
+    print("x is smaller");
+} else {
+    print("y is smaller or equal");
+}
+
+for (int i = 0; i < 5; i = i + 1) {
+    print(i);
+}`,
+"Functions": `func int add(int a, int b) {
+    return a + b;
+}
+
+int result = add(3, 7);
+print(result);`,
+"Booleans + logic": `int x = 10;
+int y = 20;
+bool flag = true;
+if (flag && x < y) {
+    print("both true");
+}`,
+"Semantic error demo": `int x = 10;
+bool flag = x + true;
+print(flag);`
+};
+
+const sourceEl = document.getElementById("source");
+const samplesEl = document.getElementById("samples");
+const outEl = document.getElementById("out");
+const tabs = document.querySelectorAll(".tab");
+const stages = document.querySelectorAll(".stage");
+
+Object.keys(SAMPLES).forEach(name=>{
+  const opt = document.createElement("option");
+  opt.value = name; opt.textContent = name;
+  samplesEl.appendChild(opt);
+});
+sourceEl.value = SAMPLES["Variables + control flow"];
+samplesEl.addEventListener("change", ()=>{ sourceEl.value = SAMPLES[samplesEl.value]; });
+
+let results = {tokens:null, ast:null, sema:null, c:null};
+let activeTab = "tokens";
+
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+function renderTokens(tokens){
+  return tokens.filter(t=>t.type!=="EOF").map(t=>
+    `<div class="tokline"><span class="ln">${t.line}</span><span class="ty">${t.type}</span><span class="val">${esc(JSON.stringify(t.value))}</span></div>`
+  ).join("");
+}
+
+function renderAst(node, depth=0){
+  const pad = "&nbsp;&nbsp;".repeat(depth*2);
+  let label = node.kind;
+  if(node.name) label += ` <span class="ast-meta">${node.name}</span>`;
+  if(node.op) label += ` <span class="ast-meta">${node.op}</span>`;
+  if(node.value !== undefined && node.kind === "Lit") label += ` <span class="ast-meta">${JSON.stringify(node.value)}</span>`;
+  let html = `<div class="ast-line">${pad}<span class="ast-kind">${label}</span></div>`;
+  const children = [];
+  ["body","then","els","cond","left","right","value","init","update","args"].forEach(k=>{
+    if(node[k] === undefined || node[k] === null) return;
+    if(Array.isArray(node[k])) node[k].forEach(c=> c && c.kind && children.push(c));
+    else if(node[k].kind) children.push(node[k]);
+  });
+  children.forEach(c => html += renderAst(c, depth+1));
+  return html;
+}
+
+function setStage(name, state){
+  stages.forEach(s=>{
+    if(s.dataset.stage === name){
+      s.classList.remove("active","done","err");
+      s.classList.add(state);
+    }
+  });
+}
+function resetStages(){ stages.forEach(s=>s.classList.remove("active","done","err")); }
+
+function compile(){
+  resetStages();
+  results = {tokens:null, ast:null, sema:null, c:null};
+  const src = sourceEl.value;
+
+  setStage("lex","active");
+  let tokens;
+  try{
+    tokens = lex(src);
+    results.tokens = tokens;
+    setStage("lex","done");
+  }catch(e){
+    setStage("lex","err");
+    results.tokens = {error:e};
+    renderOut();
+    return;
+  }
+
+  setStage("parse","active");
+  let ast;
+  try{
+    ast = parse(tokens);
+    results.ast = ast;
+    setStage("parse","done");
+  }catch(e){
+    setStage("parse","err");
+    results.ast = {error:e};
+    renderOut();
+    return;
+  }
+
+  setStage("sema","active");
+  const errors = analyze(ast);
+  results.sema = errors;
+  if(errors.length){ setStage("sema","err"); renderOut(); return; }
+  setStage("sema","done");
+
+  setStage("codegen","active");
+  try{
+    results.c = generate(ast);
+    setStage("codegen","done");
+  }catch(e){
+    setStage("codegen","err");
+    results.c = {error:e};
+  }
+  renderOut();
+}
+
+function renderOut(){
+  let html = "";
+  if(activeTab === "tokens"){
+    if(!results.tokens) html = `<span class="placeholder">Press "Compile" to run the pipeline.</span>`;
+    else if(results.tokens.error) html = `<div class="err-line">[Lexer Error] Line ${results.tokens.error.line}: ${esc(results.tokens.error.message)}</div>`;
+    else html = renderTokens(results.tokens);
+  } else if(activeTab === "ast"){
+    if(!results.ast) html = `<span class="placeholder">Run the compiler first.</span>`;
+    else if(results.ast.error) html = `<div class="err-line">[Parse Error] Line ${results.ast.error.line}: ${esc(results.ast.error.message)}</div>`;
+    else html = renderAst(results.ast);
+  } else if(activeTab === "sema"){
+    if(!results.sema) html = `<span class="placeholder">Run the compiler first.</span>`;
+    else if(results.sema.length === 0) html = `<div class="ok-line">✓ Semantic analysis OK — no type or scope errors.</div>`;
+    else html = results.sema.map(e=>`<div class="err-line">[Semantic Error] Line ${e.line}: ${esc(e.msg)}</div>`).join("");
+  } else if(activeTab === "c"){
+    if(results.sema && results.sema.length) html = `<span class="placeholder">Fix semantic errors before code generation runs.</span>`;
+    else if(!results.c) html = `<span class="placeholder">Run the compiler first.</span>`;
+    else if(results.c.error) html = `<div class="err-line">[Codegen Error] ${esc(results.c.error.message)}</div>`;
+    else html = esc(results.c);
+  }
+  outEl.innerHTML = html;
+}
+
+tabs.forEach(t => t.addEventListener("click", ()=>{
+  tabs.forEach(x=>x.classList.remove("active"));
+  t.classList.add("active");
+  activeTab = t.dataset.tab;
+  renderOut();
+}));
+
+stages.forEach(s => s.addEventListener("click", ()=>{
+  const map = {lex:"tokens", parse:"ast", sema:"sema", codegen:"c"};
+  const tabName = map[s.dataset.stage];
+  tabs.forEach(x=>x.classList.toggle("active", x.dataset.tab===tabName));
+  activeTab = tabName;
+  renderOut();
+}));
+
+document.getElementById("run-btn").addEventListener("click", compile);
+compile();
+</script>
+</body>
+</html>
